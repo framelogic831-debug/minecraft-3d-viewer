@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Model Preview</title>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; background-color: #1a1a1a; }
+        canvas { width: 100vw; height: 100vh; display: block; }
+    </style>
+    
+    <!-- Modern Three.js Import Map -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+        // 1. Scene & Camera Setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        
+        // FIXED: Camera is moved further back (Z=12) and higher up (Y=4) so it won't be blinded inside the model
+        camera.position.set(0, 4, 12);
+
+        // 2. Renderer Setup
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.outputColorSpace = THREE.SRGBColorSpace; 
+        document.body.appendChild(renderer.domElement);
+
+        // 3. Lighting Setup (Brightened up for Minecraft textures)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 1.5);
+        scene.add(ambientLight);
+
+        const mainLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        mainLight.position.set(5, 10, 7);
+        scene.add(mainLight);
+
+        // 4. Orbit Controls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        
+        // FIXED: Pivot focus target raised to Y=1.5 so the camera looks at the center of the horse instead of the floor
+        controls.target.set(0, 1.5, 0);
+
+        // 5. GLTF Loader
+        let mixer;
+        const loader = new GLTFLoader();
+
+        // Matches your exact filename from your Downloads folder
+        const myModelFile = 'your-model.glb'; 
+
+        loader.load(
+            myModelFile, 
+            (gltf) => {
+                const model = gltf.scene;
+                model.position.set(0, 0, 0);
+                scene.add(model);
+
+                // Handle Animations dynamically if your horse has a loop
+                if (gltf.animations && gltf.animations.length > 0) {
+                    mixer = new THREE.AnimationMixer(model);
+                    const action = mixer.clipAction(gltf.animations[0]);
+                    action.play();
+                }
+                console.log("Model successfully loaded into the scene!");
+            }, 
+            (xhr) => {
+                console.log((xhr.loaded / xhr.total * 100) + '% loaded');
+            }, 
+            (error) => {
+                console.error("Loader failed to read file:", error);
+            }
+        );
+
+        // 6. Animation Loop
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            
+            if (mixer) mixer.update(delta);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // Window Resize Handling
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
